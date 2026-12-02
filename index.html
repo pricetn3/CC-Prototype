@@ -59,9 +59,12 @@
   body.vw-drag .view { pointer-events: none; transition: none; } /* the iframe would swallow the pointer while dragging */
   body.vw-drag, body.vw-drag * { cursor: ew-resize !important; user-select: none; }
   .rh { position: fixed; top: 0; bottom: 0; z-index: 5; width: 16px; cursor: ew-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
-  .rh::after { content: ""; width: 4px; height: 40px; border-radius: 9999px; background: #A4A7AE; opacity: 0; transition: opacity 150ms; box-shadow: 0 0 0 2px #fff; }
-  .rh:hover::after, body.vw-drag .rh::after, body.vw-set .rh::after { opacity: 1; }
-  @media (hover: none) { .rh::after { opacity: 1; } } /* touch screens: always show the grip */
+  /* Hover a side: a blue line shows where to grab (same blue as the Student Store's resize edge); it stays while dragging */
+  .rh::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: #1570EF; opacity: 0; transition: opacity 150ms; }
+  .rh::after { content: ""; position: relative; width: 6px; height: 48px; border-radius: 9999px; background: #1570EF; box-shadow: 0 0 0 2px #fff; opacity: 0; transition: opacity 150ms; }
+  .rh:hover::before, .rh:hover::after, .rh.on::before, .rh.on::after { opacity: 1; }
+  body.vw-set .rh::after { opacity: 1; background: #A4A7AE; } body.vw-set .rh:hover::after, body.vw-set .rh.on::after { background: #1570EF; }
+  @media (hover: none) { .rh::after { opacity: 1; background: #A4A7AE; } } /* touch screens: always show the grip */
   #rh-l { left: calc(50% - var(--vw, 100vw) / 2 - 8px); }
   #rh-r { left: calc(50% + var(--vw, 100vw) / 2 - 8px); }
   body:not(.vw-set) #rh-l { left: 0; } body:not(.vw-set) #rh-r { left: auto; right: 0; }
@@ -76,6 +79,7 @@
 <body>
 <iframe id="v-internal" class="view on" title="Internal view"></iframe>
 <iframe id="v-external" class="view" title="External view"></iframe>
+<iframe id="v-emails" class="view" title="Emails"></iframe>
 <div class="rh" id="rh-l" aria-hidden="true" title="Drag to resize"></div>
 <div class="rh" id="rh-r" aria-hidden="true" title="Drag to resize"></div>
 <div class="vw-tip" id="vw-tip" hidden></div>
@@ -87,6 +91,7 @@
   <div class="grp">
     <button class="opt on" data-view="internal">Internal</button>
     <button class="opt" data-view="external">External</button>
+    <button class="opt" data-view="emails">Emails</button>
   </div>
   <div id="org-box" hidden>
     <label class="lbl" for="org-sel" style="display:block; margin-top:14px;">Organization</label>
@@ -117,9 +122,9 @@
   </div>
   <div class="vw-row"><label for="vw-range">Width</label><output id="vw-out" for="vw-range">Full</output></div>
   <input class="vw-range" id="vw-range" type="range" min="320" step="10">
-  <div class="lbl" style="margin-top:14px;">Permissions</div>
+  <div id="perm-box"><div class="lbl" style="margin-top:14px;">Permissions</div>
   <div class="pbox"><div class="prole" id="p-role">IT Admin</div><div class="psum" id="p-sum">All permissions</div></div>
-  <button class="pedit" id="p-edit" type="button" aria-expanded="false" aria-controls="perm-panel">Edit permissions</button>
+  <button class="pedit" id="p-edit" type="button" aria-expanded="false" aria-controls="perm-panel">Edit permissions</button></div>
   <button class="copy" id="copy" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span id="copy-t">Copy link</span></button>
   <div class="sr" role="status" id="copied"></div>
   <div class="foot">Shift+H hides this panel</div>
@@ -132,12 +137,12 @@
 
 <script>
 (function () {
-  var frames = { internal: document.getElementById('v-internal'), external: document.getElementById('v-external') };
-  var state = { internal: null, external: null };
+  var frames = { internal: document.getElementById('v-internal'), external: document.getElementById('v-external'), emails: document.getElementById('v-emails') };
+  var state = { internal: null, external: null, emails: null };
   // Shareable links: ?view=internal|external&page=...&org=...&tab=...&section=...&show=...&edit=1
   var params = new URLSearchParams(location.search);
-  var cur = params.get('view') === 'external' || location.hash === '#external' ? 'external' : 'internal';
-  var lastQ = { internal: '', external: '' };
+  var cur = params.get('view') === 'emails' ? 'emails' : params.get('view') === 'external' || location.hash === '#external' ? 'external' : 'internal';
+  var lastQ = { internal: '', external: '', emails: '' };
   // Links set who you're viewing as: &role=standard (optional &perms=key1,key2). A link without role opens as IT Admin.
   (function () { var r = params.get('role') || (params.get('page') ? 'admin' : null); if (r !== 'standard' && r !== 'admin') return; var v = { role: r, perms: {} };
     (params.get('perms') || '').split(',').filter(Boolean).forEach(function (k) { v.perms[k] = true; });
@@ -145,6 +150,8 @@
   var linkQ = ''; params.forEach(function (v, k) { if (k !== 'view' && k !== 'embed' && k !== 'role' && k !== 'perms' && k !== 'w') linkQ += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(v); });
   frames.internal.src = 'internal.html?embed=1' + (cur === 'internal' ? linkQ : '');
   frames.external.src = 'external.html?embed=1' + (cur === 'external' ? linkQ : '');
+  function loadEmails() { if (!frames.emails.getAttribute('src')) frames.emails.src = 'emails.html?embed=1' + (cur === 'emails' ? linkQ : ''); } /* the Emails page loads the first time it's opened */
+  if (cur === 'emails') loadEmails();
   function setUrl() {
     var q = lastQ[cur] ? lastQ[cur].replace(/^\?/, '&') : '';
     var pv = pRead(); if (pv.role === 'standard') { q += '&role=standard'; var ks = Object.keys(pv.perms).filter(function (k) { return pv.perms[k]; }); if (ks.length) q += '&perms=' + ks.join(','); }
@@ -153,7 +160,7 @@
   }
   var rail = document.getElementById('rail'), tab = document.getElementById('show');
 
-  function keyOf(win) { return win === frames.internal.contentWindow ? 'internal' : win === frames.external.contentWindow ? 'external' : null; }
+  function keyOf(win) { return win === frames.internal.contentWindow ? 'internal' : win === frames.external.contentWindow ? 'external' : win === frames.emails.contentWindow ? 'emails' : null; }
   function setRail(open) {
     rail.hidden = !open; tab.hidden = open; if (!open && pPanel && !pPanel.hidden) { pPanel.hidden = true; pEdit.setAttribute('aria-expanded', 'false'); }
     try { localStorage.setItem('cc-viewrail-hidden', open ? '0' : '1'); } catch (e) {}
@@ -163,6 +170,7 @@
     document.querySelectorAll('.opt[data-view]').forEach(function (b) { b.classList.toggle('on', b.dataset.view === cur); }); setupPaint(); orgPaint();
   }
   function go(next) {
+    if (next === 'emails') loadEmails();
     if (next === cur) return;
     var s = state[cur];
     if (s && s.handoff) frames[next].contentWindow.postMessage({ type: 'cc-sync', handoff: s.handoff }, '*');
@@ -228,9 +236,9 @@
     var h = document.getElementById(id);
     h.addEventListener('pointerdown', function (e) {
       e.preventDefault(); try { h.setPointerCapture(e.pointerId); } catch (x) {}
-      document.body.classList.add('vw-drag');
+      document.body.classList.add('vw-drag'); h.classList.add('on');
       function mv(ev) { var w = Math.abs(ev.clientX - window.innerWidth / 2) * 2; setVw(w, true); showTip(vw); }
-      function up() { document.body.classList.remove('vw-drag'); h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); setUrl(); }
+      function up() { document.body.classList.remove('vw-drag'); h.classList.remove('on'); h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); setUrl(); }
       h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
     });
     h.addEventListener('dblclick', function () { setVw(0); showTip(0); }); // double-click a side to go back to full width
@@ -259,7 +267,8 @@
   function pWrite(v) { var k = pKey(), nv = JSON.stringify(v); try { localStorage.setItem(k, nv); } catch (e) {} Object.keys(frames).forEach(function (f) { try { var w = frames[f].contentWindow; w.dispatchEvent(new w.StorageEvent('storage', { key: k, newValue: nv })); } catch (e) {} }); permPaint(); setUrl(); }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function permPaint() {
-    var d = PERMS[cur], v = pRead(), all = [];
+    document.getElementById('perm-box').hidden = cur === 'emails'; /* emails don't change with permissions */
+    var d = PERMS[cur === 'external' ? 'external' : 'internal'], v = pRead(), all = [];
     d.groups.forEach(function (g) { g.items.forEach(function (i) { all.push(i[0]); }); });
     var n = all.filter(function (k) { return v.perms[k]; }).length;
     document.getElementById('p-role').textContent = v.role === 'standard' ? d.roles.standard[0] + ' user' : d.roles.admin[0];
