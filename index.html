@@ -52,11 +52,33 @@
   .osel:hover { background-color: #FAFAFA; }
   .osel:focus-visible { outline: none; box-shadow: 0 1px 2px rgba(10,13,18,0.05), 0 0 0 2px #155EEF; }
   #org-box[hidden] { display: none; }
+  /* Screen width (12/2, Taylor): drag either side of the screen, or use the panel, to see the platform at any width without resizing the browser.
+     Each view is an iframe, so the platform's own breakpoints respond exactly as they would on a real device. */
+  body.vw-set { background: #F5F5F5; }
+  body.vw-set .view { left: calc(50% - var(--vw) / 2); width: var(--vw); box-shadow: 0 0 0 1px #E9EAEB, 0 12px 32px -8px rgba(10,13,18,0.14); }
+  body.vw-drag .view { pointer-events: none; transition: none; } /* the iframe would swallow the pointer while dragging */
+  body.vw-drag, body.vw-drag * { cursor: ew-resize !important; user-select: none; }
+  .rh { position: fixed; top: 0; bottom: 0; z-index: 5; width: 16px; cursor: ew-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
+  .rh::after { content: ""; width: 4px; height: 40px; border-radius: 9999px; background: #A4A7AE; opacity: 0; transition: opacity 150ms; box-shadow: 0 0 0 2px #fff; }
+  .rh:hover::after, body.vw-drag .rh::after, body.vw-set .rh::after { opacity: 1; }
+  @media (hover: none) { .rh::after { opacity: 1; } } /* touch screens: always show the grip */
+  #rh-l { left: calc(50% - var(--vw, 100vw) / 2 - 8px); }
+  #rh-r { left: calc(50% + var(--vw, 100vw) / 2 - 8px); }
+  body:not(.vw-set) #rh-l { left: 0; } body:not(.vw-set) #rh-r { left: auto; right: 0; }
+  .vw-tip { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 4px 10px; border-radius: 9999px; background: #181D27; color: #fff; font: 600 12px/18px Inter, system-ui, sans-serif; pointer-events: none; }
+  .vw-tip[hidden] { display: none; }
+  .vw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .vw-grid .opt { justify-content: center; }
+  .vw-row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font: 400 12px/16px Inter, system-ui, sans-serif; color: #535862; }
+  .vw-range { width: 100%; margin: 4px 0 0; accent-color: #1570B8; }
 </style>
 </head>
 <body>
 <iframe id="v-internal" class="view on" title="Internal view"></iframe>
 <iframe id="v-external" class="view" title="External view"></iframe>
+<div class="rh" id="rh-l" aria-hidden="true" title="Drag to resize"></div>
+<div class="rh" id="rh-r" aria-hidden="true" title="Drag to resize"></div>
+<div class="vw-tip" id="vw-tip" hidden></div>
 
 <div class="rail" id="rail">
   <button class="x" id="hide" aria-label="Hide panel"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
@@ -86,6 +108,15 @@
       <button class="opt" type="button" data-sv="4" aria-pressed="false" style="flex:1;justify-content:center;">V4</button>
     </div>
   </div>
+  <div class="lbl" style="margin-top:14px;" id="vw-lbl">Screen width</div>
+  <div class="grp vw-grid" role="group" aria-labelledby="vw-lbl">
+    <button class="opt" type="button" data-vw="0" aria-pressed="true">Full</button>
+    <button class="opt" type="button" data-vw="1440" aria-pressed="false">1440</button>
+    <button class="opt" type="button" data-vw="768" aria-pressed="false">768</button>
+    <button class="opt" type="button" data-vw="390" aria-pressed="false">390</button>
+  </div>
+  <div class="vw-row"><label for="vw-range">Width</label><output id="vw-out" for="vw-range">Full</output></div>
+  <input class="vw-range" id="vw-range" type="range" min="320" step="10">
   <div class="lbl" style="margin-top:14px;">Permissions</div>
   <div class="pbox"><div class="prole" id="p-role">IT Admin</div><div class="psum" id="p-sum">All permissions</div></div>
   <button class="pedit" id="p-edit" type="button" aria-expanded="false" aria-controls="perm-panel">Edit permissions</button>
@@ -111,12 +142,13 @@
   (function () { var r = params.get('role') || (params.get('page') ? 'admin' : null); if (r !== 'standard' && r !== 'admin') return; var v = { role: r, perms: {} };
     (params.get('perms') || '').split(',').filter(Boolean).forEach(function (k) { v.perms[k] = true; });
     try { localStorage.setItem('cc-perm-' + (cur === 'external' ? 'ext' : 'int'), JSON.stringify(v)); } catch (e) {} })();
-  var linkQ = ''; params.forEach(function (v, k) { if (k !== 'view' && k !== 'embed' && k !== 'role' && k !== 'perms') linkQ += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(v); });
+  var linkQ = ''; params.forEach(function (v, k) { if (k !== 'view' && k !== 'embed' && k !== 'role' && k !== 'perms' && k !== 'w') linkQ += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(v); });
   frames.internal.src = 'internal.html?embed=1' + (cur === 'internal' ? linkQ : '');
   frames.external.src = 'external.html?embed=1' + (cur === 'external' ? linkQ : '');
   function setUrl() {
     var q = lastQ[cur] ? lastQ[cur].replace(/^\?/, '&') : '';
     var pv = pRead(); if (pv.role === 'standard') { q += '&role=standard'; var ks = Object.keys(pv.perms).filter(function (k) { return pv.perms[k]; }); if (ks.length) q += '&perms=' + ks.join(','); }
+    if (vw) q += '&w=' + vw;
     try { history.replaceState(null, '', location.pathname + '?view=' + cur + q); } catch (e) {}
   }
   var rail = document.getElementById('rail'), tab = document.getElementById('show');
@@ -175,6 +207,36 @@
   window.addEventListener('keydown', function (e) { if (e.shiftKey && (e.key === 'H' || e.key === 'h')) setRail(rail.hidden); });
 
   var hidden = false; try { hidden = localStorage.getItem('cc-viewrail-hidden') === '1'; } catch (e) {}
+
+  // Screen width: 0 = full window. Kept in the link (&w=390) so a shared link opens at that width.
+  var vw = 0, MINW = 320, tip = document.getElementById('vw-tip'), range = document.getElementById('vw-range'), out = document.getElementById('vw-out'), tipT;
+  function vwName(w) { return !w ? 'Full' : w + ' px' + (w < 600 ? ' · Mobile' : w < 1024 ? ' · Tablet' : ' · Desktop'); }
+  function setVw(w, keep) {
+    var max = window.innerWidth; w = Math.round(w || 0);
+    if (w && w >= max - 8) w = 0; else if (w) w = Math.max(MINW, w);
+    vw = w; document.body.classList.toggle('vw-set', !!w); document.body.style.setProperty('--vw', w ? w + 'px' : '100vw');
+    range.max = max; range.value = w || max; out.textContent = w ? w + ' px' : 'Full';
+    range.setAttribute('aria-valuetext', vwName(w));
+    document.querySelectorAll('.opt[data-vw]').forEach(function (b) { var n = +b.dataset.vw, on = n === w; b.hidden = n > 0 && n >= max - 8; /* a preset wider than this screen can't be shown */ b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    try { localStorage.setItem('cc-vw', String(w)); } catch (e) {}
+    if (!keep) setUrl();
+  }
+  function showTip(w) { tip.textContent = vwName(w); tip.hidden = false; clearTimeout(tipT); tipT = setTimeout(function () { tip.hidden = true; }, 900); }
+  document.querySelectorAll('.opt[data-vw]').forEach(function (b) { b.addEventListener('click', function () { setVw(+b.dataset.vw); showTip(vw); }); });
+  range.addEventListener('input', function () { setVw(+range.value); showTip(vw); });
+  ['rh-l', 'rh-r'].forEach(function (id) {
+    var h = document.getElementById(id);
+    h.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); try { h.setPointerCapture(e.pointerId); } catch (x) {}
+      document.body.classList.add('vw-drag');
+      function mv(ev) { var w = Math.abs(ev.clientX - window.innerWidth / 2) * 2; setVw(w, true); showTip(vw); }
+      function up() { document.body.classList.remove('vw-drag'); h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); setUrl(); }
+      h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
+    h.addEventListener('dblclick', function () { setVw(0); showTip(0); }); // double-click a side to go back to full width
+  });
+  window.addEventListener('resize', function () { setVw(vw, true); });
+  (function () { var w = +(params.get('w') || 0); if (!params.has('w')) { try { w = +(localStorage.getItem('cc-vw') || 0); } catch (e) {} } setVw(w, true); })();
   setRail(!hidden);
   paint();
   var copyBtn = document.getElementById('copy'), copyT = document.getElementById('copy-t'), copied = document.getElementById('copied'), copyTimer;
