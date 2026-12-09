@@ -73,19 +73,26 @@
   .vw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
   .vw-grid .opt { justify-content: center; }
   .vw-row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font: 400 12px/16px Inter, system-ui, sans-serif; color: #535862; }
-  .vw-range { width: 100%; margin: 4px 0 0; accent-color: #1570B8; }
-  /* 12/9 (Taylor): breakpoint ticks under the Width bar (it snaps to them); the blue tick is your screen. Wider than your screen = scaled to fit, like browser dev tools */
-  /* 12/9 (Taylor): size presets under the bar, one click each (best-practice breakpoints only); Your screen is its own button so it reads as the default, not another size */
-  .vw-dots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-top: 4px; }
-  .vw-dot { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 32px; padding: 4px 0 2px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; font: 500 11px/14px Inter, system-ui, sans-serif; color: #535862; }
-  .vw-dot::before { content: ""; width: 8px; height: 8px; border-radius: 9999px; box-sizing: border-box; border: 1.5px solid #717680; background: #fff; }
-  .vw-dot:hover { background: #F5F5F5; color: #181D27; }
-  .vw-dot[aria-pressed="true"] { color: #0B6CB7; font-weight: 600; }
-  .vw-dot[aria-pressed="true"]::before { border-color: #0B6CB7; background: #0B6CB7; }
-  .vw-fit { margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 30px; border: 1px solid #D5D7DA; border-radius: 8px; background: #fff; cursor: pointer; font: 500 12px/16px Inter, system-ui, sans-serif; color: #414651; }
-  .vw-fit:hover { background: #FAFAFA; color: #181D27; }
-  .vw-fit[aria-pressed="true"] { border-color: #0B6CB7; background: #F0F7FC; color: #085183; font-weight: 600; }
-  .vw-dot:focus-visible, .vw-fit:focus-visible { outline: 2px solid #3888C5; outline-offset: 2px; }
+  /* 12/9 (Taylor): Width bar. Stops sit on the track itself (768 / 1024 / 1440); dragging or clicking locks onto them and onto your screen's width. Arrow keys move freely, Page Up / Page Down jump stop to stop. Reset shows only when the width isn't your screen. Wider than your screen = scaled to fit, like browser dev tools */
+  .vw-track { position: relative; height: 24px; margin-top: 4px; }
+  .vw-rail, .vw-fill { position: absolute; left: 0; top: 9px; height: 6px; border-radius: 9999px; pointer-events: none; }
+  .vw-rail { right: 0; background: #E9EAEB; }
+  .vw-fill { background: #1570B8; }
+  .vw-tick { position: absolute; top: 7px; width: 10px; height: 10px; margin-left: -5px; box-sizing: border-box; border-radius: 9999px; border: 2px solid #717680; background: #fff; pointer-events: none; }
+  .vw-tick.on { border-color: #1570B8; }
+  .vw-range { position: absolute; inset: 0; width: 100%; height: 24px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  .vw-range::-webkit-slider-runnable-track { height: 24px; background: transparent; }
+  .vw-range::-moz-range-track { height: 24px; background: transparent; }
+  .vw-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin-top: 3px; box-sizing: border-box; border-radius: 50%; border: 3px solid #fff; background: #1570B8; box-shadow: 0 0 0 1px #1570B8, 0 1px 3px rgba(10,13,18,0.2); }
+  .vw-range::-moz-range-thumb { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 3px solid #fff; background: #1570B8; box-shadow: 0 0 0 1px #1570B8, 0 1px 3px rgba(10,13,18,0.2); }
+  .vw-range:focus { outline: none; }
+  .vw-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 1px #1570B8, 0 0 0 4px #fff, 0 0 0 6px #3888C5; }
+  .vw-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 1px #1570B8, 0 0 0 4px #fff, 0 0 0 6px #3888C5; }
+  .vw-reset { min-height: 24px; padding: 0 2px; border: 0; border-radius: 4px; background: transparent; cursor: pointer; font: 600 12px/16px Inter, system-ui, sans-serif; color: #0B6CB7; text-decoration: underline; text-underline-offset: 2px; }
+  .vw-reset:hover { color: #085183; }
+  .vw-reset:focus-visible { outline: 2px solid #3888C5; outline-offset: 2px; }
+  .vw-reset[hidden] { display: none; }
+  .vw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   body.vw-over { background: #F5F5F5; }
   body.vw-over .view { left: 0; top: 0; width: var(--vw); height: calc(100% / var(--vs)); transform: scale(var(--vs)); transform-origin: top left; }
   body.vw-over #rh-l { left: 0; } body.vw-over #rh-r { left: auto; right: 0; }
@@ -147,15 +154,13 @@
       <button class="opt" type="button" data-sv="4" aria-pressed="false" style="flex:1;justify-content:center;">V4</button>
     </div>
   </div>
-  <div class="vw-row" style="margin-top:14px;"><label class="lbl" for="vw-range">Width</label><output id="vw-out" for="vw-range"></output></div>
-  <input class="vw-range" id="vw-range" type="range" min="320" max="2560" step="10">
-  <div class="vw-dots" role="group" aria-label="Screen sizes">
-    <button class="vw-dot" type="button" data-w="390" aria-pressed="false" aria-label="Phone, 390 px" title="Phone · 390 px">390</button>
-    <button class="vw-dot" type="button" data-w="768" aria-pressed="false" aria-label="Tablet, 768 px" title="Tablet · 768 px">768</button>
-    <button class="vw-dot" type="button" data-w="1024" aria-pressed="false" aria-label="Laptop, 1024 px" title="Laptop · 1024 px">1024</button>
-    <button class="vw-dot" type="button" data-w="1440" aria-pressed="false" aria-label="Desktop, 1440 px" title="Desktop · 1440 px">1440</button>
+  <div class="vw-row" style="margin-top:14px;"><label class="lbl" for="vw-range">Width</label><span style="display:flex;align-items:center;gap:8px;"><output id="vw-out" for="vw-range"></output><button class="vw-reset" type="button" id="vw-reset" aria-label="Reset width to your screen" hidden>Reset</button></span></div>
+  <div class="vw-track" id="vw-track">
+    <span class="vw-rail" aria-hidden="true"></span><span class="vw-fill" id="vw-fill" aria-hidden="true"></span>
+    <span class="vw-tick" data-w="768" aria-hidden="true"></span><span class="vw-tick" data-w="1024" aria-hidden="true"></span><span class="vw-tick" data-w="1440" aria-hidden="true"></span>
+    <input class="vw-range" id="vw-range" type="range" min="320" max="2560" step="10" aria-describedby="vw-hint">
   </div>
-  <button class="vw-fit" type="button" id="vw-fit" aria-pressed="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Your screen</button>
+  <span class="vw-sr" id="vw-hint">Page Up and Page Down jump between common sizes.</span>
   <div id="perm-box"><div class="lbl" style="margin-top:14px;">Permissions</div>
   <div class="pbox"><div class="prole" id="p-role">IT Admin</div><div class="psum" id="p-sum">All permissions</div></div>
   <button class="pedit" id="p-edit" type="button" aria-expanded="false" aria-controls="perm-panel">Edit permissions</button></div>
@@ -254,13 +259,19 @@
 
   // Screen width: 0 = full window. Kept in the link (&w=390) so a shared link opens at that width.
   // 12/9 (Taylor): 320 to 2560px. 0 = your screen's width (the default). Wider than your screen keeps the real width and scales down to fit, like browser dev tools.
-  var vw = 0, MINW = 320, MAXW = 2560, tip = document.getElementById('vw-tip'), range = document.getElementById('vw-range'), out = document.getElementById('vw-out'), fitBtn = document.getElementById('vw-fit'), tipT;
-  var BP = [[390, 'Phone'], [768, 'Tablet'], [1024, 'Laptop'], [1440, 'Desktop']];
+  var vw = 0, MINW = 320, MAXW = 2560, tip = document.getElementById('vw-tip'), range = document.getElementById('vw-range'), out = document.getElementById('vw-out'), resetBtn = document.getElementById('vw-reset'), fillEl = document.getElementById('vw-fill'), kbMove = false, tipT;
+  var BP = [[768, 'Tablet'], [1024, 'Laptop'], [1440, 'Desktop']];
+  function pos(w) { return 'calc(9px + (100% - 18px) * ' + Math.max(0, Math.min(1, (w - MINW) / (MAXW - MINW))).toFixed(4) + ')'; }
+  document.querySelectorAll('.vw-tick').forEach(function (t) { t.style.left = pos(+t.dataset.w); });
   function bpName(w) { for (var i = 0; i < BP.length; i++) if (Math.abs(BP[i][0] - w) <= 2) return BP[i][1]; return ''; }
   function vwName(w) { var max = window.innerWidth, cw = w || max, sc = w > max ? max / w : 1; return cw + ' px' + (w ? (bpName(cw) ? ' · ' + bpName(cw) : '') : ' · Your screen') + (sc < 1 ? ' · ' + Math.round(sc * 100) + '%' : ''); }
-  function presetPaint() { document.querySelectorAll('.vw-dot').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.w === vw ? 'true' : 'false'); }); fitBtn.setAttribute('aria-pressed', vw ? 'false' : 'true');  }
-  document.querySelectorAll('.vw-dot').forEach(function (b) { b.addEventListener('click', function () { setVw(+b.dataset.w); showTip(vw); }); });
-  fitBtn.addEventListener('click', function () { setVw(0); showTip(0); });
+  function presetPaint() { var cw = vw || window.innerWidth; fillEl.style.width = pos(cw); document.querySelectorAll('.vw-tick').forEach(function (t) { t.classList.toggle('on', +t.dataset.w <= cw); }); resetBtn.hidden = !vw; }
+  resetBtn.addEventListener('click', function () { setVw(0); showTip(0); range.focus(); });
+  range.addEventListener('keydown', function (e) {
+    if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); var cw = vw || window.innerWidth, stops = BP.map(function (b) { return b[0]; }).concat([window.innerWidth]).sort(function (a, b) { return a - b; }), nx = null;
+      stops.forEach(function (x) { if (e.key === 'PageUp' ? (x > cw && nx === null) : x < cw) nx = x; }); if (nx !== null) { setVw(nx); showTip(vw); } return; }
+    if (/^(Arrow|Home|End)/.test(e.key)) { kbMove = true; setTimeout(function () { kbMove = false; }, 0); }
+  });
   function setVw(w, keep) {
     var max = window.innerWidth; w = Math.round(w || 0);
     if (w && Math.abs(w - max) <= 8) w = 0; else if (w) w = Math.max(MINW, Math.min(MAXW, w));
@@ -274,7 +285,7 @@
     if (!keep) setUrl();
   }
   function showTip(w) { tip.textContent = vwName(w); tip.hidden = false; clearTimeout(tipT); tipT = setTimeout(function () { tip.hidden = true; }, 900); }
-  range.addEventListener('input', function () { var v = +range.value, max = window.innerWidth, snaps = BP.map(function (b) { return b[0]; }).concat([max]), near = snaps[0]; snaps.forEach(function (s) { if (Math.abs(s - v) < Math.abs(near - v)) near = s; }); if (Math.abs(near - v) <= 16) v = near; setVw(v); showTip(vw); });
+  range.addEventListener('input', function () { var v = +range.value, kb = kbMove, max = window.innerWidth, snaps = BP.map(function (b) { return b[0]; }).concat([max]), near = snaps[0]; kbMove = false; if (!kb) { snaps.forEach(function (s) { if (Math.abs(s - v) < Math.abs(near - v)) near = s; }); if (Math.abs(near - v) <= 64) v = near; } setVw(v); showTip(vw); });
   ['rh-l', 'rh-r'].forEach(function (id) {
     var h = document.getElementById(id);
     h.addEventListener('pointerdown', function (e) {
