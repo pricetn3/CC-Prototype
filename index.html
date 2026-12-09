@@ -281,7 +281,6 @@
     range.value = w || max; out.textContent = (w || max) + ' px' + (w > max ? ' · ' + Math.round(max / w * 100) + '%' : '');
     range.setAttribute('aria-valuetext', vwName(w));
     presetPaint();
-    try { localStorage.setItem('cc-vw', String(w)); } catch (e) {}
     if (!keep) setUrl();
   }
   function showTip(w) { tip.textContent = vwName(w); tip.hidden = false; clearTimeout(tipT); tipT = setTimeout(function () { tip.hidden = true; }, 900); }
@@ -298,7 +297,8 @@
     h.addEventListener('dblclick', function () { setVw(0); showTip(0); }); // double-click a side to go back to full width
   });
   window.addEventListener('resize', function () { setVw(vw, true); });
-  (function () { var w = +(params.get('w') || 0); if (!params.has('w')) { try { w = +(localStorage.getItem('cc-vw') || 0); } catch (e) {} } setVw(w, true); })();
+  // 12/9 (Taylor): opens at your screen's width. Only a link that carries &w= (a shared size) opens at another width.
+  (function () { var w = +(params.get('w') || 0); setVw(w, true); })();
   // 12/9: States (Loading, Spinner/Skeleton, User not found). Each page posts what its own canvas panel would show (cc-rail); clicks go back as cc-rail-act.
   var rails = {}, stBox = document.getElementById('st-box'), stLd = document.getElementById('st-ld'), stSty = document.getElementById('st-sty'), stNf = document.getElementById('st-nf');
   function stPaint() {
