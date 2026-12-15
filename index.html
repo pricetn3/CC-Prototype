@@ -225,6 +225,11 @@
     if (d.type === 'cc-state') state[k] = { screen: d.screen, signedOut: d.signedOut, handoff: d.handoff };
     if (d.type === 'cc-rail' && d.loading) { rails[k] = d.loading; stPaint(); }
     if (d.type === 'cc-toggle-rail') setRail(rail.hidden);
+    if (d.type === 'cc-open-invited' && k === 'emails') { /* 12/11: the Welcome email's Log in opens the invited user flow in External, as a Virginia Hanock University user */
+      try { localStorage.setItem('cc-ext-org', 'vhu'); var w = frames.external.contentWindow; w.dispatchEvent(new w.CustomEvent('cc-ext-org', { detail: 'vhu' })); } catch (x) {}
+      go('external'); if (typeof orgPaint === 'function') orgPaint();
+      setTimeout(function () { try { frames.external.contentWindow.postMessage({ type: 'cc-invited' }, '*'); } catch (x) {} }, 60);
+    }
     if (d.type === 'cc-link' && typeof d.q === 'string') { lastQ[k] = d.q; if (k === cur) setUrl(); setupPaint(); }
   });
   document.querySelectorAll('.opt[data-view]').forEach(function (b) { b.addEventListener('click', function () { go(b.dataset.view); }); });
